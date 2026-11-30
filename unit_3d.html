@@ -23,38 +23,38 @@ canvas{display:block;width:100%;height:58vh;min-height:320px;max-height:600px;ba
 .leg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
 .note{font-size:.82rem;color:var(--mut);margin-top:12px}
 </style></head><body><main>
-<h1>220 MW reheat unit, Egbin design data</h1>
+<h1>220 MW reheat unit</h1>
 <p class="sub">Drag to rotate, pinch or scroll to zoom, tap a part or a button.</p>
 <canvas id="c" aria-label="3D model of a steam power unit"></canvas>
 <div class="chips" id="chips"></div>
 <div class="panel" id="panel"></div>
 <div class="leg"><span><i style="background:#e5483a"></i>Main and hot reheat steam</span><span><i style="background:#f08a3c"></i>Cold reheat</span><span><i style="background:#4aa3df"></i>Condensate and feedwater</span></div>
-<p class="note">Design values come from the plant design data. Operating values are model outputs with assumed efficiencies. The layout is schematic, not to scale. Get approval before sharing this page publicly.</p>
+<p class="note">Values are model outputs for a typical 220 MW reheat unit with assumed efficiencies. The layout is schematic, not to scale.</p>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <!--DATA-->
 <script>
-const DEF={load_MW:220,p_cond_bar:0.085,eta_hp:0.87,T_reh:538,steam_flow:185.0,y_hp:15.3,y_da:5.7,y_lp:9.3,fw_temp:237.9,plant_eff:35.23,heat_rate:10218,dryness:0.935,hp_exhaust_C:349.9,gas_kg_s:12.62,p_ms_bar:125.0,p_reh_bar:34.0,T_ms:538,alerts:{}};
+const DEF={load_MW:220,p_cond_bar:0.10,eta_hp:0.87,T_reh:538,steam_flow:178.3,y_hp:12.9,y_da:6.4,y_lp:8.9,fw_temp:227.1,plant_eff:35.12,heat_rate:10250,dryness:0.952,hp_exhaust_C:316.1,gas_kg_s:13.33,p_ms_bar:135.0,p_reh_bar:28.0,T_ms:538,alerts:{}};
 const D=Object.assign({},DEF,window.TWIN_DATA||{}),f=(x,n=1)=>Number(x).toFixed(n);
-const t3=k=>f(k*3.6,0),mcr=D.steam_flow*3.6/705*100;
-const LP=["The twin models LP heaters 1 to 4 as one bank","Total LP bleed: "+f(D.y_lp)+"% of steam","Water heated to about 108 Â°C"];
-const HPB=["The twin models HP heaters 5 and 6 as one bank","Total HP bleed: "+f(D.y_hp)+"% of steam","Feedwater to the boiler: "+f(D.fw_temp,0)+" Â°C"];
+const t3=k=>f(k*3.6,0),mcr=D.steam_flow*3.6/700*100;
+const LP=["The twin models LP heaters 1 to 4 as one bank","Total LP bleed: "+f(D.y_lp)+"% of steam","Water heated to about 108 °C"];
+const HPB=["The twin models HP heaters 5 and 6 as one bank","Total HP bleed: "+f(D.y_hp)+"% of steam","Feedwater to the boiler: "+f(D.fw_temp,0)+" °C"];
 const INFO={
-boiler:["Boiler and drum",["Radiant, natural circulation, single reheat, dual fuel","Max evaporation: 705 t/h (MCR)","Design pressure: 14.32 MPa","Superheater outlet: 12.5 MPa, 541 Â°C","Reheater outlet: 3.398 MPa, 541 Â°C","Model steam flow: "+f(D.steam_flow)+" kg/s ("+t3(D.steam_flow)+" t/h, "+f(mcr,0)+"% of MCR)","Model gas burned: "+f(D.gas_kg_s)+" kg/s ("+t3(D.gas_kg_s)+" t/h). Design fuel flow: 43 to 45 t/h"]],
+boiler:["Boiler and drum",["Radiant, natural circulation, single reheat, dual fuel","Max evaporation: about 700 t/h at MCR","Drum pressure: about 14 MPa at full load","Superheater outlet: about 12.5 MPa, 540 °C","Reheater outlet: about 3.4 MPa, 540 °C","Model steam flow: "+f(D.steam_flow)+" kg/s ("+t3(D.steam_flow)+" t/h, "+f(mcr,0)+"% of MCR)","Model gas burned: "+f(D.gas_kg_s)+" kg/s ("+t3(D.gas_kg_s)+" t/h)"]],
 econ:["Economizer",["Last heat exchanger before the drum","Flue gas heats the feedwater"]],
 stack:["Stack",["Carries boiler exhaust gas away","Stack loss is inside the 88% boiler efficiency (assumed)"]],
-hp:["HP turbine",["Impulse type, 8 stages","Expands steam from "+f(D.p_ms_bar,0)+" bar to "+f(D.p_reh_bar,0)+" bar","Exhaust temperature (model): "+f(D.hp_exhaust_C,0)+" Â°C","Efficiency (assumed): "+f(D.eta_hp,2)]],
-iplp:["IP and LP turbine",["IP: 6 stages. LP: 5 x 2 stages, double flow","Last stage bucket: 663.58 mm","Expands down to "+f(D.p_cond_bar*100,1)+" kPa (design 8.5 kPa)","Exhaust dryness (model): "+f(D.dryness,3)+", limit 0.88"]],
-gen:["Generator",["TFLQQ-KD, hydrogen cooled, 2 pole, 50 Hz, 3000 rpm","220 MW at power factor 0.9 (about 244 MVA)","Rated voltage: 16 kV","Net plant efficiency (model): "+f(D.plant_eff)+"%","Heat rate (model): "+Math.round(D.heat_rate).toLocaleString('en-US')+" kJ/kWh"]],
-cond:["Condenser",["Design exhaust pressure: 8.5 kPa abs","Now: "+f(D.p_cond_bar*100,1)+" kPa","The hot well collects the condensate"]],
+hp:["HP turbine",["Impulse type, multiple stages","Expands steam from "+f(D.p_ms_bar,0)+" bar to "+f(D.p_reh_bar,0)+" bar","Exhaust temperature (model): "+f(D.hp_exhaust_C,0)+" °C","Efficiency (assumed): "+f(D.eta_hp,2)]],
+iplp:["IP and LP turbine",["IP and LP: multiple stages, double-flow LP","Long last-stage buckets","Expands down to "+f(D.p_cond_bar*100,1)+" kPa absolute","Exhaust dryness (model): "+f(D.dryness,3)+", limit 0.88"]],
+gen:["Generator",["Hydrogen cooled, 2 pole, 50 Hz, 3000 rpm","220 MW at about 0.9 power factor","Net plant efficiency (model): "+f(D.plant_eff)+"%","Heat rate (model): "+Math.round(D.heat_rate).toLocaleString('en-US')+" kJ/kWh"]],
+cond:["Condenser",["Typical exhaust pressure: about 9 kPa abs","Now: "+f(D.p_cond_bar*100,1)+" kPa","The hot well collects the condensate"]],
 aux:["Gland steam, ejectors",["Gland steam condenser and gas-air ejectors","Seal the turbine and hold condenser vacuum"]],
 cep:["CEPs",["Condensate extraction pumps","Move water out of the hot well"]],
 pol:["Polishing plant",["Condensate polishing plant","Cleans the condensate before the heaters"]],
 cbp:["Booster pumps",["Condensate booster pumps","Raise pressure before the LP heaters"]],
 dc:["Drain cooler",["Recovers heat from heater drains"]],
 lph1:["LP heater 1",LP],lph2:["LP heater 2",LP],lph3:["LP heater 3",LP],lph4:["LP heater 4",LP],
-dea:["Deaerator",["Bleed: "+f(D.y_da)+"% of steam at 7 bar (assumed pressure)","Outlet: saturated water, about 165 Â°C","Removes dissolved oxygen and air"]],
-bfp:["Feed pumps",["Three boiler feed pumps (A, B, C)","Raise water to boiler pressure"]],
+dea:["Deaerator",["Bleed: "+f(D.y_da)+"% of steam at 7 bar (assumed pressure)","Outlet: saturated water, about 165 °C","Removes dissolved oxygen and air"]],
+bfp:["Feed pumps",["Typically three boiler feed pumps","Raise water to boiler pressure"]],
 hph5:["HP heater 5",HPB],hph6:["HP heater 6",HPB]};
 const el=document.getElementById('c'),R=new THREE.WebGLRenderer({canvas:el,antialias:true,alpha:true});
 R.setPixelRatio(Math.min(devicePixelRatio,2));
@@ -113,7 +113,7 @@ const ray=new THREE.Raycaster();
 function pick(e){const r=el.getBoundingClientRect();ray.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:-((e.clientY-r.top)/r.height)*2+1},cam);
 const h=ray.intersectObjects(parts)[0];if(h)select(h.object.userData.p)}
 const chips=document.getElementById('chips'),panel=document.getElementById('panel'),btn={};
-for(const k in INFO){const b=document.createElement('button');b.textContent=INFO[k][0].replace(/ \(.*\)/,'')+(D.alerts[k]?' âš ':'');b.onclick=()=>select(k);chips.appendChild(b);btn[k]=b}
+for(const k in INFO){const b=document.createElement('button');b.textContent=INFO[k][0].replace(/ \(.*\)/,'')+(D.alerts[k]?' ⚠':'');b.onclick=()=>select(k);chips.appendChild(b);btn[k]=b}
 function select(k){parts.forEach(m=>m.material.emissive.setHex(m.userData.p==k?0x555555:(D.alerts[m.userData.p]?0x661111:0)));
 for(const j in btn)btn[j].setAttribute('aria-pressed',j==k);
 panel.innerHTML='<h2>'+INFO[k][0]+'</h2>'+(D.alerts[k]?'<p style="color:#d33;margin:0 0 6px"><b>Alert:</b> '+D.alerts[k]+'</p>':'')+'<ul>'+INFO[k][1].map(t=>'<li>'+t+'</li>').join('')+'</ul>'}
