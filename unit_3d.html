@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>220 MW reheat unit in 3D</title>
+<style>
+:root{--bg:#eef1f4;--ink:#14202b;--card:#fff;--line:#c9d2da;--acc:#0f6e8c;--mut:#51606d;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f171e;--ink:#e6edf2;--card:#17222b;--line:#2b3a46;--acc:#5cc0de;--mut:#9fb0bd}}
+:root[data-theme="dark"]{--bg:#0f171e;--ink:#e6edf2;--card:#17222b;--line:#2b3a46;--acc:#5cc0de;--mut:#9fb0bd}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Avenir Next","Segoe UI",system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:16px}
+h1{font-size:1.4rem;margin:0 0 4px;font-weight:650}
+.sub{color:var(--mut);margin:0 0 12px;font-size:.92rem}
+canvas{display:block;width:100%;height:58vh;min-height:320px;max-height:600px;background:var(--card);border:1px solid var(--line);border-radius:10px;touch-action:none;cursor:grab}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.chips button{font:inherit;font-size:.9rem;padding:8px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.chips button[aria-pressed="true"]{background:var(--acc);border-color:var(--acc);color:#fff}
+.chips button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.panel h2{font-size:1.1rem;margin:0 0 6px}
+.panel ul{margin:0;padding-left:1.1rem}
+.leg{display:flex;flex-wrap:wrap;gap:14px;font-size:.85rem;color:var(--mut);margin:10px 0 0}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
+.note{font-size:.82rem;color:var(--mut);margin-top:12px}
+</style></head><body><main>
+<h1>220 MW reheat unit, Egbin design data</h1>
+<p class="sub">Drag to rotate, pinch or scroll to zoom, tap a part or a button.</p>
+<canvas id="c" aria-label="3D model of a steam power unit"></canvas>
+<div class="chips" id="chips"></div>
+<div class="panel" id="panel"></div>
+<div class="leg"><span><i style="background:#e5483a"></i>Main and hot reheat steam</span><span><i style="background:#f08a3c"></i>Cold reheat</span><span><i style="background:#4aa3df"></i>Condensate and feedwater</span></div>
+<p class="note">Design values come from the plant design data. Operating values are model outputs with assumed efficiencies. The layout is schematic, not to scale. Get approval before sharing this page publicly.</p>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<!--DATA-->
+<script>
+const DEF={load_MW:220,p_cond_bar:0.085,eta_hp:0.87,T_reh:538,steam_flow:185.0,y_hp:15.3,y_da:5.7,y_lp:9.3,fw_temp:237.9,plant_eff:35.23,heat_rate:10218,dryness:0.935,hp_exhaust_C:349.9,gas_kg_s:12.62,p_ms_bar:125.0,p_reh_bar:34.0,T_ms:538,alerts:{}};
+const D=Object.assign({},DEF,window.TWIN_DATA||{}),f=(x,n=1)=>Number(x).toFixed(n);
+const t3=k=>f(k*3.6,0),mcr=D.steam_flow*3.6/705*100;
+const LP=["The twin models LP heaters 1 to 4 as one bank","Total LP bleed: "+f(D.y_lp)+"% of steam","Water heated to about 108 Â°C"];
+const HPB=["The twin models HP heaters 5 and 6 as one bank","Total HP bleed: "+f(D.y_hp)+"% of steam","Feedwater to the boiler: "+f(D.fw_temp,0)+" Â°C"];
+const INFO={
+boiler:["Boiler and drum",["Radiant, natural circulation, single reheat, dual fuel","Max evaporation: 705 t/h (MCR)","Design pressure: 14.32 MPa","Superheater outlet: 12.5 MPa, 541 Â°C","Reheater outlet: 3.398 MPa, 541 Â°C","Model steam flow: "+f(D.steam_flow)+" kg/s ("+t3(D.steam_flow)+" t/h, "+f(mcr,0)+"% of MCR)","Model gas burned: "+f(D.gas_kg_s)+" kg/s ("+t3(D.gas_kg_s)+" t/h). Design fuel flow: 43 to 45 t/h"]],
+econ:["Economizer",["Last heat exchanger before the drum","Flue gas heats the feedwater"]],
+stack:["Stack",["Carries boiler exhaust gas away","Stack loss is inside the 88% boiler efficiency (assumed)"]],
+hp:["HP turbine",["Impulse type, 8 stages","Expands steam from "+f(D.p_ms_bar,0)+" bar to "+f(D.p_reh_bar,0)+" bar","Exhaust temperature (model): "+f(D.hp_exhaust_C,0)+" Â°C","Efficiency (assumed): "+f(D.eta_hp,2)]],
+iplp:["IP and LP turbine",["IP: 6 stages. LP: 5 x 2 stages, double flow","Last stage bucket: 663.58 mm","Expands down to "+f(D.p_cond_bar*100,1)+" kPa (design 8.5 kPa)","Exhaust dryness (model): "+f(D.dryness,3)+", limit 0.88"]],
+gen:["Generator",["TFLQQ-KD, hydrogen cooled, 2 pole, 50 Hz, 3000 rpm","220 MW at power factor 0.9 (about 244 MVA)","Rated voltage: 16 kV","Net plant efficiency (model): "+f(D.plant_eff)+"%","Heat rate (model): "+Math.round(D.heat_rate).toLocaleString('en-US')+" kJ/kWh"]],
+cond:["Condenser",["Design exhaust pressure: 8.5 kPa abs","Now: "+f(D.p_cond_bar*100,1)+" kPa","The hot well collects the condensate"]],
+aux:["Gland steam, ejectors",["Gland steam condenser and gas-air ejectors","Seal the turbine and hold condenser vacuum"]],
+cep:["CEPs",["Condensate extraction pumps","Move water out of the hot well"]],
+pol:["Polishing plant",["Condensate polishing plant","Cleans the condensate before the heaters"]],
+cbp:["Booster pumps",["Condensate booster pumps","Raise pressure before the LP heaters"]],
+dc:["Drain cooler",["Recovers heat from heater drains"]],
+lph1:["LP heater 1",LP],lph2:["LP heater 2",LP],lph3:["LP heater 3",LP],lph4:["LP heater 4",LP],
+dea:["Deaerator",["Bleed: "+f(D.y_da)+"% of steam at 7 bar (assumed pressure)","Outlet: saturated water, about 165 Â°C","Removes dissolved oxygen and air"]],
+bfp:["Feed pumps",["Three boiler feed pumps (A, B, C)","Raise water to boiler pressure"]],
+hph5:["HP heater 5",HPB],hph6:["HP heater 6",HPB]};
+const el=document.getElementById('c'),R=new THREE.WebGLRenderer({canvas:el,antialias:true,alpha:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));
+const S=new THREE.Scene(),cam=new THREE.PerspectiveCamera(45,1,.1,200);
+S.add(new THREE.AmbientLight(0xffffff,.75));
+const dl=new THREE.DirectionalLight(0xffffff,.8);dl.position.set(8,16,10);S.add(dl);
+const gr=new THREE.GridHelper(56,28,0x8a8f98,0x8a8f98);gr.material.transparent=true;gr.material.opacity=.25;S.add(gr);
+const parts=[],V=(a)=>new THREE.Vector3(...a);
+const mat=c=>new THREE.MeshStandardMaterial({color:c,roughness:.6,metalness:.2});
+function add(g,c,x,y,z,p,rot){const m=new THREE.Mesh(g,mat(c));m.position.set(x,y,z);if(rot==1)m.rotation.z=Math.PI/2;if(rot==2)m.rotation.x=Math.PI/2;if(p){m.userData.p=p;parts.push(m)}S.add(m)}
+const box=(w,h,d)=>new THREE.BoxGeometry(w,h,d),cyl=(r,l)=>new THREE.CylinderGeometry(r,r,l,32);
+add(box(4,8,4),0x8c4a3c,-6,4,0,'boiler');add(cyl(.45,3.4),0xb9b2a5,-6,8.7,0,'boiler',2);
+add(box(3,1.4,1.6),0x6b6b70,-9.2,2.2,0,'stack');add(new THREE.CylinderGeometry(.5,.8,12,24),0x6b6b70,-11,6,0,'stack');
+add(box(12.4,.4,2.8),0x5a5f66,6.3,2,0);
+add(cyl(.6,1.6),0xd9822b,2.5,3.1,0,'hp',1);add(cyl(.85,3.2),0xe0a040,5.7,3.1,0,'iplp',1);add(cyl(.95,2.8),0x2f6f8f,9.6,3.1,0,'gen',1);
+add(box(3.6,1.8,2.6),0x3d7ea6,5.7,.9,0,'cond');
+for(const[i,x]of[[1,.4],[2,2.2],[3,4],[4,5.8]])add(cyl(.38,1.4),0x4f8a5b,x,.8,4.2,'lph'+i,1);
+add(cyl(.65,2.8),0x6aa84f,9.4,.95,4.2,'dea',1);
+add(cyl(.3,1),0x5f9a8a,-1.6,.8,2.2,'dc',1);
+add(cyl(.3,.9),0x8a6fb0,4.6,.8,2.2,'cep');add(cyl(.3,.9),0x8a6fb0,5.3,.8,2.2,'cep');
+add(box(1.4,1.2,1.4),0x9a8f6a,2.6,.8,2.2,'pol');
+add(cyl(.3,.9),0x8a6fb0,.4,.8,2.2,'cbp');add(cyl(.3,.9),0x8a6fb0,1,.8,2.2,'cbp');
+for(const x of[8.6,9.4,10.2])add(cyl(.35,1),0x8a6fb0,x,.8,7.2,'bfp');
+add(cyl(.45,2),0x2f7a63,6.4,.8,7.2,'hph5',1);add(cyl(.45,2),0x2f7a63,3.6,.8,7.2,'hph6',1);
+add(box(1.8,1.4,3),0xc9803a,-8.9,5.2,0,'econ');
+add(cyl(.25,1.2),0x8d9aa8,7.6,.8,-2.2,'aux',1);add(cyl(.2,1),0x8d9aa8,9.2,.8,-2.2,'aux',1);
+const flows=[];
+function pipe(pts,col){const v=pts.map(V),L=[0];
+for(let i=1;i<v.length;i++){const a=v[i-1],b=v[i],len=a.distanceTo(b);L.push(L[i-1]+len);
+const m=new THREE.Mesh(new THREE.CylinderGeometry(.1,.1,len,10),mat(col));m.position.copy(a).add(b).multiplyScalar(.5);
+m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),b.clone().sub(a).normalize());S.add(m)}
+const dots=[];for(let k=0;k<14;k++){const d=new THREE.Mesh(new THREE.SphereGeometry(.17,8,8),new THREE.MeshBasicMaterial({color:col}));S.add(d);dots.push(d)}
+flows.push({v,L,dots})}
+pipe([[-6,8.7,0],[1.7,8.7,0],[1.7,3.1,0]],0xe5483a);
+pipe([[3.3,3.1,0],[3.3,3.1,-1.2],[3.3,6,-1.2],[-4,6,-1.2]],0xf08a3c);
+pipe([[-4,7,1.2],[4.1,7,1.2],[4.1,3.1,1.2],[4.1,3.1,0]],0xe5483a);
+pipe([[5.7,.5,1.3],[5.7,.8,2.2],[-1.6,.8,2.2],[-1.6,.8,4.2],[9.4,.8,4.2]],0x4aa3df);
+pipe([[9.4,.8,4.2],[9.4,.8,7.2],[3,.8,7.2],[-8.9,.8,7.2],[-8.9,.8,0],[-8.9,4.5,0]],0x7fc4ea);
+pipe([[-8.9,5.9,0],[-8.9,8.7,0],[-6.6,8.7,0]],0x7fc4ea);
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function tick(t){for(const f of flows){const T=f.L[f.L.length-1];f.dots.forEach((d,k)=>{const s=(t*2.2+k*T/f.dots.length)%T;let i=1;while(f.L[i]<s)i++;d.position.lerpVectors(f.v[i-1],f.v[i],(s-f.L[i-1])/(f.L[i]-f.L[i-1]))})}}
+let th=-.6,ph=1.05,rad=32;const tgt=new THREE.Vector3(1,3.5,2.5);
+function place(){cam.position.set(tgt.x+rad*Math.sin(ph)*Math.sin(th),tgt.y+rad*Math.cos(ph),tgt.z+rad*Math.sin(ph)*Math.cos(th));cam.lookAt(tgt)}
+function size(){R.setSize(el.clientWidth,el.clientHeight,false);cam.aspect=el.clientWidth/el.clientHeight;cam.updateProjectionMatrix()}
+addEventListener('resize',size);
+const ptrs=new Map();let moved=0,pd=0;const dist=()=>{const[a,b]=[...ptrs.values()];return Math.hypot(a[0]-b[0],a[1]-b[1])};
+el.addEventListener('pointerdown',e=>{el.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);moved=0;if(ptrs.size==2)pd=dist()});
+el.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p)return;
+if(ptrs.size==1){const dx=e.clientX-p[0],dy=e.clientY-p[1];moved+=Math.abs(dx)+Math.abs(dy);th-=dx*.006;ph=Math.min(1.5,Math.max(.2,ph-dy*.006))}
+p[0]=e.clientX;p[1]=e.clientY;
+if(ptrs.size==2){const d=dist();rad=Math.min(75,Math.max(12,rad*pd/d));pd=d;moved=99}place()});
+el.addEventListener('pointerup',e=>{ptrs.delete(e.pointerId);if(moved<6)pick(e)});
+el.addEventListener('pointercancel',e=>ptrs.delete(e.pointerId));
+el.addEventListener('wheel',e=>{e.preventDefault();rad=Math.min(75,Math.max(12,rad*(1+e.deltaY*.001)));place()},{passive:false});
+const ray=new THREE.Raycaster();
+function pick(e){const r=el.getBoundingClientRect();ray.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:-((e.clientY-r.top)/r.height)*2+1},cam);
+const h=ray.intersectObjects(parts)[0];if(h)select(h.object.userData.p)}
+const chips=document.getElementById('chips'),panel=document.getElementById('panel'),btn={};
+for(const k in INFO){const b=document.createElement('button');b.textContent=INFO[k][0].replace(/ \(.*\)/,'')+(D.alerts[k]?' âš ':'');b.onclick=()=>select(k);chips.appendChild(b);btn[k]=b}
+function select(k){parts.forEach(m=>m.material.emissive.setHex(m.userData.p==k?0x555555:(D.alerts[m.userData.p]?0x661111:0)));
+for(const j in btn)btn[j].setAttribute('aria-pressed',j==k);
+panel.innerHTML='<h2>'+INFO[k][0]+'</h2>'+(D.alerts[k]?'<p style="color:#d33;margin:0 0 6px"><b>Alert:</b> '+D.alerts[k]+'</p>':'')+'<ul>'+INFO[k][1].map(t=>'<li>'+t+'</li>').join('')+'</ul>'}
+select(Object.keys(D.alerts)[0]||'boiler');size();place();
+(function loop(t){tick(still?0:t/1000);R.render(S,cam);requestAnimationFrame(loop)})(0);
+</script></body></html>
